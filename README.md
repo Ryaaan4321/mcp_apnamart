@@ -6,6 +6,35 @@ For step-by-step instructions on connecting Claude Desktop, Cursor, Antigravity,
 
 ---
 
+## Reviewer Quick-Test Reference
+
+### Live MCP Server (Streamable HTTP)
+- **Endpoint**: `https://mcp-apnamart.onrender.com/mcp`
+- **VS Code Copilot Agent Mode**: Already configured in [.vscode/mcp.json](./.vscode/mcp.json) (`MCP: List Servers` -> `apna-mart` -> `Start Server`).
+- **MCP Inspector**: `npx @modelcontextprotocol/inspector` -> Transport: `Streamable HTTP` -> URL: `https://mcp-apnamart.onrender.com/mcp`.
+
+### Serviceable Pincodes (Demo Coverage)
+Use any of these 13 pincodes when testing delivery serviceability, checkout, or `place_order`:
+
+| City | State | Store Name | Serviceable Pincodes | ETA |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ranchi** | Jharkhand | Apna Mart - Ranchi Main Road Supermart | `834001`, `834002`, `834008` | ~15 min |
+| **Jamshedpur** | Jharkhand | Apna Mart - Jamshedpur Bistupur Supermart | `831001`, `831005` | ~20 min |
+| **Dhanbad** | Jharkhand | Apna Mart - Dhanbad Bank More Supermart | `826001`, `826004` | ~25 min |
+| **Raipur** | Chhattisgarh | Apna Mart - Raipur Pandri Supermart | `492001`, `492004` | ~15 min |
+| **Bilaspur** | Chhattisgarh | Apna Mart - Bilaspur Link Road Supermart | `495001`, `495004` | ~20 min |
+| **Howrah** | West Bengal | Apna Mart - Howrah GT Road Supermart | `711101`, `711102` | ~20 min |
+
+### Checkout, Payment & Tracking Notes
+- **Delivery Fee**: Free on orders `₹499` and above; `₹25` below `₹499`.
+- **Payment Modes**:
+  - `CASH_ON_DELIVERY`: Places order immediately and opens the interactive POS Receipt Printer.
+  - `ONLINE_UPI`: Opens a simulated UPI QR (`apnamart@upi`) verification step before placing the order as `PAID` and printing the receipt.
+- **Sample Seeded Order ID**: `ord_apm_1001` (or use any newly placed `ord_apm_...` ID).
+- **Live Status Progression**: Newly placed orders automatically progress through `CONFIRMED` -> `PACKING` -> `OUT_FOR_DELIVERY` -> `DELIVERED` over ~75 seconds when checked via `track_order` or the website's **Orders** modal.
+
+---
+
 ## Architecture and Separation of Concerns
 
 The codebase strictly decouples responsibilities into distinct layers where business logic, error handling, and logging are centralized and shared across both MCP Tools and Express REST Routes:
@@ -111,9 +140,10 @@ Every MCP tool validates inputs with Zod and delegates directly to the Service l
 | `list_categories` | List all grocery, staples, FMCG categories | *(none)* |
 | `check_delivery_serviceability` | Check if a 6-digit Indian PIN code has quick delivery coverage and find nearest supermart | `pincode` (e.g. `834001`) |
 | `list_stores` | List physical Apna Mart neighborhood supermarts across Tier-2/3 cities | `city` *(optional)* |
-| `manage_cart` | View cart, add products with stock validation, remove items, or clear cart | `action` (`view`, `add`, `remove`, `clear`), `cartId`, `productId`, `quantity` |
-| `place_order` | Place quick-delivery grocery order from cart items (validates address, pincode coverage, and updates stock) | `customerName`, `customerPhone`, `deliveryAddress`, `pincode`, `paymentMethod`, `cartId` |
-| `track_order` | Real-time tracking of order status (`CONFIRMED`, `PACKING`, `OUT_FOR_DELIVERY`, `DELIVERED`) | `orderId` |
+| `manage_cart` | View cart, add products with stock validation, update item quantities, remove items, or clear cart | `action` (`view`, `add`, `update`, `remove`, `clear`), `cartId`, `productId`, `quantity` |
+| `place_order` | Review (`confirmed=false`) and place (`confirmed=true`) quick-delivery grocery order with interactive POS receipt UI | `customerName`, `customerPhone`, `deliveryAddress`, `pincode`, `paymentMethod`, `cartId`, `confirmed` |
+| `track_order` | Real-time tracking of order status (`CONFIRMED`, `PACKING`, `OUT_FOR_DELIVERY`, `DELIVERED`) | `orderId`, `customerPhone` *(optional)* |
+| `view_order_receipt` | Display the interactive Order Confirmation POS Receipt UI for any placed order | `orderId`, `customerPhone` *(optional)* |
 
 ### MCP Resources
 - `apnamart://products/categories`: JSON list of all product categories.
