@@ -22,9 +22,9 @@ export function ProductCard({ product, cartQuantity, onAdd, onDecrement, busy })
   const imgSrc = !imgFailed ? (product.thumbnailUrl || product.imageUrl) : null;
 
   return (
-    <div className="bg-white rounded-xl border border-neutral-200/80 hover:border-neutral-300 transition-all p-3 flex flex-col justify-between gap-2.5">
+    <div className="bg-white rounded-xl border border-neutral-200/80 hover:border-neutral-300 transition-all p-2.5 flex flex-col justify-between gap-2">
       <div>
-        <div className={`w-full h-24 rounded-lg ${visual.bg} ${visual.text} flex items-center justify-center relative mb-2.5 overflow-hidden`}>
+        <div className={`w-full h-28 rounded-lg ${visual.bg} ${visual.text} flex items-center justify-center relative mb-2.5 overflow-hidden`}>
           {imgSrc ? (
             <img
               src={imgSrc}
@@ -36,72 +36,75 @@ export function ProductCard({ product, cartQuantity, onAdd, onDecrement, busy })
           ) : (
             <Icon className="w-7 h-7" />
           )}
-          {product.discountPercentage > 0 && (
-            <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">
-              {product.discountPercentage}% OFF
-            </span>
-          )}
+
+          <div className="absolute bottom-1.5 right-1.5">
+            {outOfStock ? (
+              <span className="px-2 py-1 rounded-lg bg-white/95 border border-neutral-200 text-neutral-400 text-[11px] font-semibold shadow-xs">
+                Out
+              </span>
+            ) : cartQuantity > 0 ? (
+              <div className="flex items-center bg-[#15803D] text-white rounded-lg overflow-hidden shadow-sm">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onDecrement(product.id, cartQuantity)}
+                  aria-label="Decrease quantity"
+                  className="px-2 py-1.5 hover:bg-[#166534] disabled:opacity-50 transition-colors"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <span className="px-1.5 text-xs font-bold min-w-[1.25rem] text-center">
+                  {cartQuantity}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy || cartQuantity >= product.stock}
+                  onClick={() => onAdd(product.id)}
+                  aria-label="Increase quantity"
+                  className="px-2 py-1.5 hover:bg-[#166534] disabled:opacity-50 transition-colors"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onAdd(product.id)}
+                className="px-3.5 py-1 rounded-lg bg-white border border-[#15803D] text-[#15803D] hover:bg-[#15803D] hover:text-white disabled:opacity-50 text-xs font-bold shadow-xs transition-colors"
+              >
+                ADD
+              </button>
+            )}
+          </div>
         </div>
 
-        <p className="text-[11px] font-medium text-neutral-500 truncate">
-          {product.brand} · {product.unit}
-        </p>
-        <h3 className="text-xs font-semibold text-neutral-900 leading-snug line-clamp-2 min-h-[2rem] mt-0.5">
-          {product.name}
-        </h3>
-      </div>
-
-      <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-1.5">
-        <div className="leading-tight">
-          <span className="block text-sm font-bold text-neutral-900">
+        <div className="flex items-center gap-1.5 mb-1">
+          <span className="px-1.5 py-0.5 rounded bg-[#15803D] text-white text-xs font-bold leading-tight">
             ₹{product.apnaMartPrice}
           </span>
           {product.mrp > product.apnaMartPrice && (
-            <span className="block text-[11px] text-neutral-400 line-through">
+            <span className="text-[11px] text-neutral-400 line-through">
               ₹{product.mrp}
             </span>
           )}
         </div>
 
-        {outOfStock ? (
-          <span className="px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-400 text-[11px] font-medium">
-            Out
-          </span>
-        ) : cartQuantity > 0 ? (
-          <div className="flex items-center bg-emerald-600 text-white rounded-lg overflow-hidden shadow-xs">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onDecrement(product.id, cartQuantity)}
-              aria-label="Decrease quantity"
-              className="px-2 py-1.5 hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-            >
-              <Minus className="w-3 h-3" />
-            </button>
-            <span className="px-1.5 text-xs font-semibold min-w-[1.25rem] text-center">
-              {cartQuantity}
-            </span>
-            <button
-              type="button"
-              disabled={busy || cartQuantity >= product.stock}
-              onClick={() => onAdd(product.id)}
-              aria-label="Increase quantity"
-              className="px-2 py-1.5 hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-            >
-              <Plus className="w-3 h-3" />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onAdd(product.id)}
-            className="px-3.5 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-600 hover:text-white disabled:opacity-50 text-xs font-semibold transition-colors"
-          >
-            Add
-          </button>
-        )}
+        <h3 className="text-xs font-semibold text-neutral-900 leading-snug line-clamp-2 min-h-[2rem]">
+          {product.name}
+        </h3>
+        <p className="text-[11px] font-medium text-neutral-500 truncate mt-0.5">
+          {product.brand} · {product.unit}
+        </p>
       </div>
+
+      {product.discountPercentage > 0 && (
+        <div className="pt-1">
+          <span className="inline-block px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] text-[10px] font-bold">
+            {product.discountPercentage}% OFF
+          </span>
+        </div>
+      )}
     </div>
   );
 }

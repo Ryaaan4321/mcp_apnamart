@@ -53,19 +53,19 @@ function renderProducts(data) {
                 ${imgSrc
                   ? `<img src="${esc(imgSrc)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span style="display:none;">${ICON_PACKAGE}</span>`
                   : ICON_PACKAGE}
-                ${p.discountPercentage > 0 ? `<span class="badge">${esc(p.discountPercentage)}% OFF</span>` : ''}
               </div>
-              <div class="meta">${esc(p.brand)} &middot; ${esc(p.unit)}</div>
-              <div class="name">${esc(p.name)}</div>
-            </div>
-            <div class="card-footer">
-              <div class="price-col">
+              <div class="price-col" style="margin-bottom:4px;">
                 <span class="price">&#8377;${esc(p.apnaMartPrice)}</span>
                 ${p.mrp > p.apnaMartPrice ? `<span class="mrp">&#8377;${esc(p.mrp)}</span>` : ''}
               </div>
+              <div class="name">${esc(p.name)}</div>
+              <div class="meta" style="margin-top:2px;">${esc(p.brand)} &middot; ${esc(p.unit)}</div>
+              ${p.discountPercentage > 0 ? `<span class="badge">${esc(p.discountPercentage)}% OFF</span>` : ''}
+            </div>
+            <div class="card-footer" style="justify-content:flex-end;">
               ${outOfStock
                 ? '<span class="btn-out">Out</span>'
-                : `<button class="btn add-btn" data-id="${esc(p.id)}">Add</button>`}
+                : `<button class="btn add-btn" data-id="${esc(p.id)}">ADD</button>`}
             </div>
           </div>
         `;

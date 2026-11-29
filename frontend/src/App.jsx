@@ -290,7 +290,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setSelectedCategory(categoryName)}
-                        className="text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+                        className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] hover:bg-[#bbf7d0] text-xs font-semibold transition-colors"
                       >
                         See all
                       </button>
