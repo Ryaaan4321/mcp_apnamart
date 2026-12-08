@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Logger } from '../logger/Logger.js';
 import { BadRequestError, NotFoundError } from '../errors/index.js';
 
@@ -97,11 +98,7 @@ export class OrderService {
       pincode
     });
 
-    for (const item of cart.items) {
-      await this.productService.validateAndReserveStock(item.productId, item.quantity);
-    }
-
-    const orderId = `ord_apm_${Date.now()}`;
+    const orderId = `ord_apm_${Date.now()}_${randomBytes(2).toString('hex')}`;
     const orderData = {
       id: orderId,
       customerName,
@@ -121,11 +118,21 @@ export class OrderService {
       placedAt: new Date().toISOString()
     };
 
-    const createdOrder = await this.orderRepository.create(orderData);
+    const runTx = typeof this.orderRepository.runInTransaction === 'function'
+      ? (fn) => this.orderRepository.runInTransaction(fn)
+      : (fn) => fn(null);
+
+    const createdOrder = await runTx(async (tx) => {
+      for (const item of cart.items) {
+        await this.productService.validateAndReserveStock(item.productId, item.quantity, tx);
+      }
+
+      const order = await this.orderRepository.create(orderData, tx);
+      await this.cartService.clearCart(cartId, tx);
+      return order;
+    });
+
     this.logger.info(`Order placed successfully: ${orderId}. Total: ₹${createdOrder.totalAmount}`);
-
-    await this.cartService.clearCart(cartId);
-
     return createdOrder;
   }
 

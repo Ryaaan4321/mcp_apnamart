@@ -5,8 +5,16 @@ export class OrderRepository {
     this.prisma = prismaClient;
   }
 
-  async create(orderData) {
-    return this.prisma.order.create({
+  async runInTransaction(fn) {
+    if (typeof this.prisma?.$transaction === 'function') {
+      return this.prisma.$transaction(fn);
+    }
+    return fn(this.prisma);
+  }
+
+  async create(orderData, db = this.prisma) {
+    const client = db || this.prisma;
+    return client.order.create({
       data: {
         ...orderData,
         placedAt: orderData.placedAt ? new Date(orderData.placedAt) : new Date()

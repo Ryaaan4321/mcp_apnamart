@@ -35,7 +35,8 @@ export function CartDrawer({
   onAdd,
   onDecrement,
   onClearCart,
-  onOrderSuccess
+  onOrderSuccess,
+  onStockConflict
 }) {
   const [step, setStep] = useState('cart');
   const [customerName, setCustomerName] = useState('');
@@ -94,6 +95,9 @@ export function CartDrawer({
       onOrderSuccess(res.data);
     } catch (err) {
       setError(err.message);
+      if (err.status === 409 || /out of stock|insufficient stock/i.test(err.message)) {
+        onStockConflict?.();
+      }
     } finally {
       setSubmitting(false);
       setVerifyingUpi(false);
