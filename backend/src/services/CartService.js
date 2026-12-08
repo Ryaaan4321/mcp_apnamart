@@ -104,8 +104,8 @@ export class CartService {
     return this.cartRepository.saveCart(cart);
   }
 
-  async clearCart(cartId = 'default_user_cart') {
+  async clearCart(cartId = 'default_user_cart', tx = null) {
     this.logger.info(`Clearing cart ${cartId}`);
-    return this.cartRepository.clearCart(cartId);
+    return this.cartRepository.clearCart(cartId, tx);
   }
 }

@@ -1,5 +1,5 @@
 import { Logger } from '../logger/Logger.js';
-import { NotFoundError, BadRequestError } from '../errors/index.js';
+import { NotFoundError, BadRequestError, ConflictError } from '../errors/index.js';
 
 const VALID_SORT_OPTIONS = new Set([
   'price_asc',
@@ -61,17 +61,23 @@ export class ProductService {
     return this.productRepository.getAllCategories();
   }
 
-  async validateAndReserveStock(productId, quantity) {
+  async validateAndReserveStock(productId, quantity, tx = null) {
     if (quantity <= 0) {
       throw new BadRequestError('Quantity must be greater than zero');
     }
-    const product = await this.getProductById(productId);
-    if (!product.isAvailable || product.stock < quantity) {
-      this.logger.warn(`Insufficient stock for product ${productId}. Requested: ${quantity}, Available: ${product.stock}`);
-      throw new BadRequestError(`Insufficient stock for "${product.name}". Only ${product.stock} available.`);
+
+    const reserved = await this.productRepository.decrementStock(productId, quantity, tx);
+    if (!reserved) {
+      const product = await this.getProductById(productId);
+      this.logger.warn(`Out of stock for product ${productId}. Requested: ${quantity}, Available: ${product.stock}`);
+      throw new ConflictError(
+        product.stock <= 0
+          ? `Item out of stock: "${product.name}" just sold out.`
+          : `Insufficient stock for "${product.name}". Only ${product.stock} left.`
+      );
     }
-    await this.productRepository.decrementStock(productId, quantity);
-    this.logger.info(`Reserved ${quantity} units of product ${productId}`);
-    return true;
+
+    this.logger.info(`Reserved ${quantity} units of product ${productId} (remaining: ${reserved.stock})`);
+    return reserved;
   }
 }

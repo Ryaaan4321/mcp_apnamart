@@ -87,9 +87,13 @@ export default function App() {
 
   async function handleAddToCart(productId) {
     setCartBusy(true);
+    setError('');
     try {
       const res = await api.addToCart(productId, 1);
       setCart(res.data);
+    } catch (err) {
+      setError(err.message);
+      loadProducts();
     } finally {
       setCartBusy(false);
     }
@@ -357,6 +361,7 @@ export default function App() {
           setCartDrawerOpen(false);
           if (placedOrder) setConfirmedOrder(placedOrder);
         }}
+        onStockConflict={loadProducts}
       />
 
       <TrackOrderModal

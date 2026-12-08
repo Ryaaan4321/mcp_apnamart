@@ -144,17 +144,36 @@ export class ProductRepository {
     return categories.map(c => c.category);
   }
 
-  async decrementStock(productId, quantity) {
-    const current = await this.findById(productId);
-    if (!current) return null;
-
-    const newStock = Math.max(0, current.stock - quantity);
-    return this.prisma.product.update({
-      where: { id: productId },
+  async decrementStock(productId, quantity, db = this.prisma) {
+    const client = db || this.prisma;
+    const result = await client.product.updateMany({
+      where: {
+        id: productId,
+        isAvailable: true,
+        stock: { gte: quantity }
+      },
       data: {
-        stock: newStock,
-        isAvailable: newStock > 0
+        stock: { decrement: quantity }
       }
     });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    await client.product.updateMany({
+      where: {
+        id: productId,
+        stock: { lte: 0 }
+      },
+      data: {
+        isAvailable: false
+      }
+    });
+
+    const updated = await client.product.findUnique({
+      where: { id: productId }
+    });
+    return withImageFields(updated);
   }
 }

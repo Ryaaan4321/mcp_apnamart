@@ -39,8 +39,9 @@ export class CartRepository {
     });
   }
 
-  async clearCart(cartId) {
-    return this.prisma.cart.update({
+  async clearCart(cartId, db = this.prisma) {
+    const client = db || this.prisma;
+    return client.cart.update({
       where: { cartId },
       data: {
         items: [],

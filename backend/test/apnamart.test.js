@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { prisma } from '../src/db/prisma.js';
-import { NotFoundError, BadRequestError } from '../src/errors/index.js';
+import { NotFoundError, BadRequestError, ConflictError } from '../src/errors/index.js';
 import { Logger } from '../src/logger/Logger.js';
 import { ProductRepository, StoreRepository, CartRepository, OrderRepository } from '../src/repositories/index.js';
 import { ProductService, StoreService, CartService, OrderService } from '../src/services/index.js';
@@ -172,5 +172,84 @@ test('6. MCP Server Initialization, Prompts, and UI Resources', () => {
     assert.ok(html.includes('<!doctype html>'));
     assert.ok(html.includes('<div id="app"></div>'));
     assert.ok(html.includes('ui/initialize'));
+  }
+});
+
+test('7. Concurrent last-item purchase allows only one order and rejects the second as out of stock', async () => {
+  const productRepo = new ProductRepository();
+  const storeRepo = new StoreRepository();
+  const cartRepo = new CartRepository();
+  const orderRepo = new OrderRepository();
+
+  const productService = new ProductService(productRepo);
+  const storeService = new StoreService(storeRepo);
+  const cartService = new CartService(cartRepo, productService);
+  const orderService = new OrderService(orderRepo, productService, storeService, cartService);
+
+  const suffix = Date.now();
+  const tempProductId = `prod_race_test_${suffix}`;
+  const cartA = `cart_race_a_${suffix}`;
+  const cartB = `cart_race_b_${suffix}`;
+  const createdOrderIds = [];
+
+  await prisma.product.create({
+    data: {
+      id: tempProductId,
+      name: 'Limited Edition Ghee (500ml)',
+      category: 'Dairy & Bakery',
+      brand: 'Amul',
+      mrp: 350,
+      apnaMartPrice: 320,
+      discountPercentage: 9,
+      unit: '500 ml',
+      stock: 1,
+      isAvailable: true,
+      description: 'Concurrency test item with stock = 1'
+    }
+  });
+
+  try {
+    await cartService.addItem(cartA, tempProductId, 1);
+    await cartService.addItem(cartB, tempProductId, 1);
+
+    const results = await Promise.allSettled([
+      orderService.createOrder({
+        cartId: cartA,
+        customerName: 'User One',
+        customerPhone: '9876543211',
+        deliveryAddress: 'Lane 1, Ranchi',
+        pincode: '834001',
+        paymentMethod: 'CASH_ON_DELIVERY'
+      }),
+      orderService.createOrder({
+        cartId: cartB,
+        customerName: 'User Two',
+        customerPhone: '9876543212',
+        deliveryAddress: 'Lane 2, Ranchi',
+        pincode: '834001',
+        paymentMethod: 'CASH_ON_DELIVERY'
+      })
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+
+    assert.equal(fulfilled.length, 1, 'Exactly one concurrent buyer should succeed');
+    assert.equal(rejected.length, 1, 'Exactly one concurrent buyer should fail');
+    assert.ok(rejected[0].reason instanceof ConflictError);
+    assert.match(rejected[0].reason.message, /out of stock/i);
+
+    createdOrderIds.push(fulfilled[0].value.id);
+
+    const finalProduct = await productRepo.findById(tempProductId);
+    assert.equal(finalProduct.stock, 0);
+    assert.equal(finalProduct.isAvailable, false);
+  } finally {
+    if (createdOrderIds.length > 0) {
+      await prisma.order.deleteMany({ where: { id: { in: createdOrderIds } } });
+    }
+    await cartRepo.delete(cartA);
+    await cartRepo.delete(cartB);
+    await prisma.product.delete({ where: { id: tempProductId } }).catch(() => {});
   }
 });

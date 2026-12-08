@@ -20,7 +20,9 @@ async function request(path, options = {}) {
   });
   const data = await res.json();
   if (!res.ok || !data.success) {
-    throw new Error(data?.error?.message || 'Request failed');
+    const err = new Error(data?.error?.message || 'Request failed');
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
