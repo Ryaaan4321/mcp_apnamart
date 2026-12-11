@@ -269,12 +269,22 @@ function renderOrder(data) {
         <div class="summary-line"><span>Delivery Fee (Free above &#8377;499)</span><span class="val">${r.deliveryFee === 0 ? 'FREE' : `&#8377;${esc(r.deliveryFee)}`}</span></div>
         <div class="summary-total"><span>Total</span><span>&#8377;${esc(r.totalAmount)}</span></div>
       </div>
+      <div id="order-error" class="error-banner" style="display:none;"></div>
       <div style="margin-top:12px;">
         <button id="confirm-order-btn" class="btn-primary">${r.paymentMethod === 'ONLINE_UPI' ? `Proceed to Pay &middot; &#8377;${esc(r.totalAmount)}` : `Place Order &middot; &#8377;${esc(r.totalAmount)}`}</button>
       </div>
     `;
 
+    function showError(msg) {
+      const errEl = document.getElementById('order-error');
+      if (!errEl) return;
+      errEl.textContent = String(msg || 'Order could not be placed.').replace(/^Failed to place order:\s*/i, '');
+      errEl.style.display = 'flex';
+    }
+
     async function submitConfirmedOrder(btn, defaultLabel) {
+      const errEl = document.getElementById('order-error');
+      if (errEl) errEl.style.display = 'none';
       btn.disabled = true;
       btn.textContent = 'Placing Order...';
       try {
@@ -292,10 +302,14 @@ function renderOrder(data) {
               confirmed: true
             }
           });
+          if (res?.isError) {
+            throw new Error(res?.content?.[0]?.text || 'Failed to place order.');
+          }
           if (res?.structuredContent) {
             renderOrder(res.structuredContent);
             return;
           }
+          throw new Error('Unexpected response from server.');
         } else if (caps?.message) {
           await app.sendMessage({
             role: 'user',
@@ -304,7 +318,8 @@ function renderOrder(data) {
           btn.textContent = 'Confirmation sent';
           return;
         }
-      } catch {
+      } catch (err) {
+        showError(err?.message);
         btn.textContent = defaultLabel;
         btn.disabled = false;
       }
@@ -336,6 +351,7 @@ function renderOrder(data) {
             <span class="upi-app-chip">Paytm</span>
             <span class="upi-app-chip">BHIM</span>
           </div>
+          <div id="order-error" class="error-banner" style="display:none;width:100%;"></div>
           <div class="upi-actions">
             <button id="upi-back-btn" class="btn-secondary" type="button">Back</button>
             <button id="upi-verify-btn" class="btn-primary" type="button" style="flex:1;">I've Paid &middot; Verify</button>
