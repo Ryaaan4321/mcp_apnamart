@@ -7,6 +7,7 @@ import { Logger } from '../src/logger/Logger.js';
 import { ProductRepository, StoreRepository, CartRepository, OrderRepository } from '../src/repositories/index.js';
 import { ProductService, StoreService, CartService, OrderService } from '../src/services/index.js';
 import { createMcpServer } from '../src/mcp/index.js';
+import { runWithMcpContext, resolveCartId } from '../src/mcp/requestContext.js';
 import { UI_RESOURCES, getUiHtml } from '../src/mcp/ui/buildUiResources.js';
 
 test.after(async () => {
@@ -252,4 +253,18 @@ test('7. Concurrent last-item purchase allows only one order and rejects the sec
     await cartRepo.delete(cartB);
     await prisma.product.delete({ where: { id: tempProductId } }).catch(() => {});
   }
+});
+
+test('8. Request-scoped MCP context isolates default carts per client', async () => {
+  assert.equal(resolveCartId(undefined), 'default_user_cart');
+
+  await runWithMcpContext({ cartId: 'vscode' }, async () => {
+    assert.equal(resolveCartId(undefined), 'vscode');
+    assert.equal(resolveCartId('default_user_cart'), 'vscode');
+    assert.equal(resolveCartId('custom_cart_1'), 'custom_cart_1');
+  });
+
+  await runWithMcpContext({ cartId: 'claude' }, async () => {
+    assert.equal(resolveCartId(undefined), 'claude');
+  });
 });
