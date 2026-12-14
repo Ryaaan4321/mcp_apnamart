@@ -4,11 +4,25 @@ import { config } from './config/env.js';
 import { defaultLogger } from './logger/Logger.js';
 import { createMcpServer } from './mcp/index.js';
 import { runWithMcpContext } from './mcp/requestContext.js';
+import { createMcpAuthSetup } from './mcp/auth/mcpOAuth.js';
 
 const logger = defaultLogger.forContext('Server');
 const app = createApp();
+const mcpAuth = createMcpAuthSetup(config.mcpAuth);
+
+app.use(mcpAuth.authPagesRouter);
+
+if (mcpAuth.metadataRouter) {
+  app.use(mcpAuth.metadataRouter);
+  logger.info('MCP OAuth 2.1 Authorization & Resource Server enabled.');
+}
 
 function deriveCartId(req) {
+  if (req.auth?.extra?.userId) {
+    const cleanUser = String(req.auth.extra.userId).trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 56);
+    if (cleanUser) return `user_${cleanUser}`;
+  }
+
   const raw = req.query?.cartId || req.headers['x-cart-id'];
   if (raw) {
     const clean = String(raw).trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
@@ -22,7 +36,7 @@ function deriveCartId(req) {
 }
 
 // Stateless Streamable HTTP transport so Render restarts/redeploys never invalidate active Claude sessions.
-app.post('/mcp', async (req, res) => {
+app.post('/mcp', mcpAuth.bearerMiddleware, async (req, res) => {
   const sessionServer = createMcpServer();
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined
@@ -51,7 +65,7 @@ app.post('/mcp', async (req, res) => {
   }
 });
 
-app.get('/mcp', (req, res) => {
+app.get('/mcp', mcpAuth.bearerMiddleware, (req, res) => {
   res.status(405).json({
     jsonrpc: '2.0',
     error: { code: -32000, message: 'Method not allowed.' },
@@ -59,7 +73,7 @@ app.get('/mcp', (req, res) => {
   });
 });
 
-app.delete('/mcp', (req, res) => {
+app.delete('/mcp', mcpAuth.bearerMiddleware, (req, res) => {
   res.status(405).json({
     jsonrpc: '2.0',
     error: { code: -32000, message: 'Method not allowed.' },

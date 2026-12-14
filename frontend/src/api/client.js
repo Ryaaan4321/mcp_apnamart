@@ -1,6 +1,29 @@
 const rawBase = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/, '');
 const API_BASE = rawBase.endsWith('/api/v1') ? rawBase : `${rawBase}/api/v1`;
+const AUTH_STORAGE_KEY = 'apnamart_auth';
+
+export function getStoredAuth() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuth(auth) {
+  if (!auth) {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    return;
+  }
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+}
+
 function getCartId() {
+  const auth = getStoredAuth();
+  if (auth?.user?.id) {
+    return `user_${auth.user.id}`;
+  }
   let cartId = localStorage.getItem('apnamart_cart_id');
   if (!cartId) {
     cartId = `web_cart_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -10,13 +33,19 @@ function getCartId() {
 }
 
 async function request(path, options = {}) {
+  const auth = getStoredAuth();
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-cart-id': getCartId(),
+    ...(options.headers || {})
+  };
+  if (auth?.accessToken) {
+    headers.Authorization = `Bearer ${auth.accessToken}`;
+  }
+
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-cart-id': getCartId(),
-      ...(options.headers || {})
-    }
+    headers
   });
   const data = await res.json();
   if (!res.ok || !data.success) {
@@ -28,6 +57,30 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  getStoredAuth,
+  setStoredAuth,
+  logout() {
+    setStoredAuth(null);
+  },
+
+  signup(payload) {
+    return request('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+
+  login(payload) {
+    return request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+
+  getMe() {
+    return request('/auth/me');
+  },
+
   searchProducts(params = {}) {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);

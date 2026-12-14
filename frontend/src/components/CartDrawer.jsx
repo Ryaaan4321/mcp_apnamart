@@ -32,6 +32,8 @@ export function CartDrawer({
   onClose,
   cart,
   location,
+  user,
+  onRequireAuth,
   onAdd,
   onDecrement,
   onClearCart,
@@ -39,8 +41,8 @@ export function CartDrawer({
   onStockConflict
 }) {
   const [step, setStep] = useState('cart');
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerName, setCustomerName] = useState(user?.name || '');
+  const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [pincode, setPincode] = useState(location?.pincode || '834001');
   const [paymentMethod, setPaymentMethod] = useState('CASH_ON_DELIVERY');
@@ -54,6 +56,11 @@ export function CartDrawer({
       setPincode(location.pincode);
     }
   }, [location]);
+
+  useEffect(() => {
+    if (user?.name && !customerName) setCustomerName(user.name);
+    if (user?.phone && !customerPhone) setCustomerPhone(user.phone);
+  }, [user, customerName, customerPhone]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -106,6 +113,10 @@ export function CartDrawer({
 
   async function handleCheckout(e) {
     e.preventDefault();
+    if (!user) {
+      onRequireAuth?.();
+      return;
+    }
     if (paymentMethod === 'ONLINE_UPI') {
       setError('');
       setStep('upi');
