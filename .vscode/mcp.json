@@ -2,7 +2,7 @@
   "servers": {
     "apna-mart": {
       "type": "http",
-      "url": "https://mcp-apnamart.onrender.com/mcp"
+      "url": "https://mcp-apnamart.onrender.com/mcp?cartId=vscode"
     }
   }
 }

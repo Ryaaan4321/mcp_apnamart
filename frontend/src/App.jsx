@@ -9,6 +9,7 @@ import { LocationModal } from './components/LocationModal.jsx';
 import { CartDrawer } from './components/CartDrawer.jsx';
 import { TrackOrderModal } from './components/TrackOrderModal.jsx';
 import { OrderConfirmationMachine } from './components/OrderConfirmationMachine.jsx';
+import { AuthModal } from './components/AuthModal.jsx';
 
 export default function App() {
   const [products, setProducts] = useState([]);
@@ -31,6 +32,8 @@ export default function App() {
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [trackModalOpen, setTrackModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [user, setUser] = useState(() => api.getStoredAuth()?.user || null);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
   const loadCart = useCallback(async () => {
@@ -68,7 +71,11 @@ export default function App() {
   }, [searchQuery, selectedCategory, selectedBrand, sortBy]);
 
   useEffect(() => {
-    loadCart();
+    if (user) {
+      loadCart();
+    } else {
+      setCart(null);
+    }
     api.checkServiceability('834001')
       .then((res) => {
         if (res.data?.isServiceable) {
@@ -76,7 +83,7 @@ export default function App() {
         }
       })
       .catch(() => {});
-  }, [loadCart]);
+  }, [loadCart, user]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -86,6 +93,10 @@ export default function App() {
   }, [loadProducts]);
 
   async function handleAddToCart(productId) {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
     setCartBusy(true);
     setError('');
     try {
@@ -100,6 +111,10 @@ export default function App() {
   }
 
   async function handleDecrementCart(productId, currentQty) {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
     setCartBusy(true);
     try {
       await api.removeFromCart(productId);
@@ -158,6 +173,8 @@ export default function App() {
           setSearchQuery(q);
           if (activeTab !== 'home') setActiveTab('home');
         }}
+        user={user}
+        onOpenAuth={() => setAuthModalOpen(true)}
       />
 
       {activeTab === 'categories' ? (
@@ -335,9 +352,21 @@ export default function App() {
       <BottomNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        cartCount={cart?.totalItems || 0}
-        onOpenCart={() => setCartDrawerOpen(true)}
-        onOpenOrders={() => setTrackModalOpen(true)}
+        cartCount={user ? (cart?.totalItems || 0) : 0}
+        onOpenCart={() => {
+          if (!user) {
+            setAuthModalOpen(true);
+            return;
+          }
+          setCartDrawerOpen(true);
+        }}
+        onOpenOrders={() => {
+          if (!user) {
+            setAuthModalOpen(true);
+            return;
+          }
+          setTrackModalOpen(true);
+        }}
       />
 
       <LocationModal
@@ -348,10 +377,15 @@ export default function App() {
       />
 
       <CartDrawer
-        isOpen={cartDrawerOpen}
+        isOpen={cartDrawerOpen && Boolean(user)}
         onClose={() => setCartDrawerOpen(false)}
         cart={cart}
         location={location}
+        user={user}
+        onRequireAuth={() => {
+          setCartDrawerOpen(false);
+          setAuthModalOpen(true);
+        }}
         onAdd={handleAddToCart}
         onDecrement={handleDecrementCart}
         onClearCart={handleClearCart}
@@ -365,13 +399,29 @@ export default function App() {
       />
 
       <TrackOrderModal
-        isOpen={trackModalOpen}
+        isOpen={trackModalOpen && Boolean(user)}
         onClose={() => setTrackModalOpen(false)}
       />
 
       <OrderConfirmationMachine
         order={confirmedOrder}
         onClose={() => setConfirmedOrder(null)}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        user={user}
+        onAuthSuccess={(loggedInUser) => {
+          setUser(loggedInUser);
+          loadCart();
+        }}
+        onLogout={() => {
+          setUser(null);
+          setCart(null);
+          setCartDrawerOpen(false);
+          setTrackModalOpen(false);
+        }}
       />
     </div>
   );

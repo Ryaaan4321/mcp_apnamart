@@ -1,11 +1,15 @@
-import { MapPin, Search, X, ChevronDown, Clock } from 'lucide-react';
+import { MapPin, Search, X, ChevronDown, Clock, User } from 'lucide-react';
 
 export function Header({
   location,
   onOpenLocation,
   searchQuery,
-  onSearchChange
+  onSearchChange,
+  user,
+  onOpenAuth
 }) {
+  const initial = user?.name ? user.name.trim().charAt(0).toUpperCase() : '';
+
   return (
     <header className="sticky top-0 z-30 bg-gradient-to-b from-[#1657EB] to-[#1D4ED8] text-white px-4 pt-3.5 pb-3">
       <div className="flex items-center gap-2">
@@ -39,6 +43,19 @@ export function Header({
           <span className="text-xs font-semibold text-white">
             {location?.isServiceable ? `${location.estimatedDeliveryMinutes} min` : 'Check PIN'}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenAuth}
+          aria-label={user ? `Account (${user.name})` : 'Sign in'}
+          className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center shrink-0 transition-colors"
+        >
+          {initial ? (
+            <span className="text-xs font-bold text-white">{initial}</span>
+          ) : (
+            <User className="w-4 h-4 text-white" />
+          )}
         </button>
       </div>
 

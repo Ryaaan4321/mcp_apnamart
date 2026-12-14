@@ -7,6 +7,16 @@ import { Logger } from '../src/logger/Logger.js';
 import { ProductRepository, StoreRepository, CartRepository, OrderRepository } from '../src/repositories/index.js';
 import { ProductService, StoreService, CartService, OrderService } from '../src/services/index.js';
 import { createMcpServer } from '../src/mcp/index.js';
+import { runWithMcpContext, resolveCartId } from '../src/mcp/requestContext.js';
+import {
+  createJwtTokenVerifier,
+  createSelfHostedTokenVerifier,
+  hashPassword,
+  mintUserTokens,
+  verifyPassword
+} from '../src/services/auth.service.js';
+import { InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { UI_RESOURCES, getUiHtml } from '../src/mcp/ui/buildUiResources.js';
 
 test.after(async () => {
@@ -252,4 +262,95 @@ test('7. Concurrent last-item purchase allows only one order and rejects the sec
     await cartRepo.delete(cartB);
     await prisma.product.delete({ where: { id: tempProductId } }).catch(() => {});
   }
+});
+
+test('8. Request-scoped MCP context isolates default carts per client', async () => {
+  assert.equal(resolveCartId(undefined), 'default_user_cart');
+
+  await runWithMcpContext({ cartId: 'vscode' }, async () => {
+    assert.equal(resolveCartId(undefined), 'vscode');
+    assert.equal(resolveCartId('default_user_cart'), 'vscode');
+    assert.equal(resolveCartId('custom_cart_1'), 'custom_cart_1');
+  });
+
+  await runWithMcpContext({ cartId: 'claude' }, async () => {
+    assert.equal(resolveCartId(undefined), 'claude');
+  });
+});
+
+test('9. MCP OAuth 2.1 JWT verifier validates audience, scopes, and rejects wrong audience', async () => {
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const publicJwk = await exportJWK(publicKey);
+  publicJwk.kid = 'test-key-1';
+  publicJwk.alg = 'RS256';
+
+  const expectedAudience = 'https://mcp-apnamart.onrender.com/mcp';
+  const issuerUrl = 'https://auth.apnamart.test/';
+
+  const verifier = createJwtTokenVerifier({
+    issuerUrl,
+    expectedAudience,
+    jwks: createLocalJWKSet({ keys: [publicJwk] })
+  });
+
+  const validJwt = await new SignJWT({ scope: 'mcp cart:write' })
+    .setProtectedHeader({ alg: 'RS256', kid: 'test-key-1' })
+    .setIssuer(issuerUrl)
+    .setAudience(expectedAudience)
+    .setSubject('user_42')
+    .setExpirationTime('10m')
+    .sign(privateKey);
+
+  const authInfo = await verifier.verifyAccessToken(validJwt);
+  assert.equal(authInfo.extra.userId, 'user_42');
+  assert.deepEqual(authInfo.scopes, ['mcp', 'cart:write']);
+  assert.equal(authInfo.resource, expectedAudience);
+
+  const wrongAudJwt = await new SignJWT({ scope: 'mcp' })
+    .setProtectedHeader({ alg: 'RS256', kid: 'test-key-1' })
+    .setIssuer(issuerUrl)
+    .setAudience('https://other-server.example.com/mcp')
+    .setSubject('user_42')
+    .setExpirationTime('10m')
+    .sign(privateKey);
+
+  await assert.rejects(
+    () => verifier.verifyAccessToken(wrongAudJwt),
+    InvalidTokenError
+  );
+});
+
+test('10. Self-hosted password hashing and HS256 OAuth token minting/verification', async () => {
+  const hash = hashPassword('secret123');
+  assert.equal(verifyPassword('secret123', hash), true);
+  assert.equal(verifyPassword('wrongpass', hash), false);
+
+  const issuerUrl = 'https://mcp-apnamart.onrender.com';
+  const expectedAudience = 'https://mcp-apnamart.onrender.com/mcp';
+  const jwtSecret = 'unit-test-secret-key';
+
+  const tokens = await mintUserTokens({
+    user: { id: 'user_abc123', email: 'aman@example.com', name: 'Aman Sharma' },
+    clientId: 'client_xyz',
+    scopes: ['mcp'],
+    resource: expectedAudience,
+    issuerUrl,
+    jwtSecret
+  });
+
+  const verifier = createSelfHostedTokenVerifier({
+    issuerUrl,
+    expectedAudience,
+    jwtSecret
+  });
+
+  const authInfo = await verifier.verifyAccessToken(tokens.access_token);
+  assert.equal(authInfo.extra.userId, 'user_abc123');
+  assert.equal(authInfo.extra.email, 'aman@example.com');
+  assert.deepEqual(authInfo.scopes, ['mcp']);
+
+  await assert.rejects(
+    () => verifier.verifyAccessToken(tokens.refresh_token),
+    InvalidTokenError
+  );
 });

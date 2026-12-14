@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { UI_RESOURCES } from '../ui/buildUiResources.js';
+import { resolveCartId } from '../requestContext.js';
 
 export function registerOrderTools(server, orderService) {
   server.registerTool(
@@ -7,7 +8,7 @@ export function registerOrderTools(server, orderService) {
     {
       description: 'Review and place an Apna Mart quick delivery grocery order from items in the cart. Call first with confirmed=false to review items, totals, and store before placing the order with confirmed=true. When confirmed=true, this tool renders an interactive Order Confirmation Receipt Machine UI slip.',
       inputSchema: {
-        cartId: z.string().optional().default('default_user_cart').describe('Cart identifier containing items to order'),
+        cartId: z.string().optional().describe('Cart identifier containing items to order (defaults to client-scoped cart)'),
         customerName: z.string().describe('Full name of the customer'),
         customerPhone: z.string().describe('10-digit mobile number for delivery updates'),
         deliveryAddress: z.string().describe('Complete street address / apartment details'),
@@ -22,10 +23,11 @@ export function registerOrderTools(server, orderService) {
       }
     },
     async ({ cartId, customerName, customerPhone, deliveryAddress, pincode, paymentMethod, confirmed }) => {
+      const targetCartId = resolveCartId(cartId);
       try {
         if (!confirmed) {
           const review = await orderService.previewOrder({
-            cartId,
+            cartId: targetCartId,
             customerName,
             customerPhone,
             deliveryAddress,
@@ -49,7 +51,7 @@ export function registerOrderTools(server, orderService) {
         }
 
         const order = await orderService.createOrder({
-          cartId,
+          cartId: targetCartId,
           customerName,
           customerPhone,
           deliveryAddress,
